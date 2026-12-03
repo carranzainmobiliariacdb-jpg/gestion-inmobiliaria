@@ -4819,7 +4819,7 @@ async function renderHonorarios() {
           const enviado = ultimoAviso(p.contrato_id ?? null, "honorarios", `cuota:${p.id}:${c.n}`);
           return `<tr><td>${fmtDate(c.vence)} ${pill}</td><td><b>${esc(p.pagador_nombre)}</b><span class="sub-line">${esc(QUIEN_TXT[p.pagador_tipo] || "")}${ctr ? ` · ${codHtml(ctr.inmueble_codigo)}${esc(ctr.inmueble_direccion)}` : ""}</span></td>
             <td>${esc(p.concepto)}</td><td>${c.n} de ${(p.cuotas || []).length}</td><td class="num"><b>${money(c.monto)}</b></td>
-            <td class="actions">${enviado ? `<span class="aviso-enviado">✓ Avisado ${fmtDate(enviado.fecha)}</span>` : ""}<button class="btn-whatsapp btn-sm" data-hc-avisar="${p.id}:${c.n}">${ICONO_WA} Avisar</button><button class="btn-primary btn-sm" data-hc-cobrar="${p.id}:${c.n}">Cobrar</button></td></tr>`;
+            <td class="actions">${enviado ? `<span class="aviso-enviado">✓ Avisado ${fmtDate(enviado.fecha)}</span>` : ""}<button class="btn-whatsapp btn-sm" data-hc-avisar="${p.id}:${c.n}">${ICONO_WA} Avisar</button><button class="btn-primary btn-sm" data-hc-cobrar="${p.id}:${c.n}">Cobrar</button><button class="btn-link peligro" data-hc-borrar="${p.id}">Eliminar</button></td></tr>`;
         })
         .join("")}</tbody></table></div></div>`
     : "";
@@ -4856,6 +4856,20 @@ $("view-honorarios").addEventListener("click", async (e) => {
     await call("eliminar_honorario", { id: Number(b.dataset.honBorrar) });
     toast("Recibo de honorarios anulado");
     renderHonorarios();
+  }
+  if (b.dataset.hcBorrar) {
+    const plan = honorariosPlanes.find((p) => p.id === Number(b.dataset.hcBorrar));
+    if (!plan) return;
+    const total = (plan.cuotas || []).length;
+    const cobradas = (plan.cuotas || []).filter((c) => c.recibo_id).length;
+    const msg = `¿Eliminar el honorario "${plan.concepto}" de ${plan.pagador_nombre}?` +
+      (total > 1 ? `\nSe borran las ${total - cobradas} cuota(s) pendientes de este plan.` : "") +
+      (cobradas ? `\nLos ${cobradas} recibo(s) ya cobrados NO se borran (si hace falta, anulalos abajo).` : "");
+    if (!confirm(msg)) return;
+    await call("eliminar_honorario_plan", { id: plan.id });
+    toast("Honorario eliminado");
+    renderHonorarios();
+    return;
   }
   const ref = b.dataset.hcCobrar || b.dataset.hcAvisar;
   if (ref) {
