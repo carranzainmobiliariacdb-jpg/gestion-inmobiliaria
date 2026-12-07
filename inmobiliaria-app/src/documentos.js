@@ -329,7 +329,7 @@ export function htmlActaFotos({ inmueble, contrato, fotos, tipo, fecha }, cfg) {
 
 /** Constancia del estado de una cuenta de servicio (agua, luz o gas) según la
  *  última consulta guardada. `f` = fila de servicios_estado. */
-export function htmlConstanciaServicio({ f, servicio, empresa, fuente, inmuebles, contrato, vencidos, hoy }, cfg) {
+export function htmlConstanciaServicio({ f, servicio, empresa, fuente, inmuebles, contrato, vencidos, hoy, lectura }, cfg) {
   const m = String(f.actualizado || "").match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
   const consultado = m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]} hs` : f.actualizado || "";
   const docs = Array.isArray(f.documentos) ? f.documentos : [];
@@ -367,6 +367,14 @@ export function htmlConstanciaServicio({ f, servicio, empresa, fuente, inmuebles
         docs.length
           ? `<table class="liq-tabla"><thead><tr><th>Período</th><th>Descripción</th><th>Boleta</th><th>Vencimiento</th><th>Estado</th><th class="num">Importe</th></tr></thead><tbody>${filas}</tbody>
              <tfoot><tr><td colspan="5"><b>Total a pagar</b></td><td class="num"><b>${n0(totalVenc + totalPorVencer)}</b></td></tr></tfoot></table>`
+          : ""
+      }
+      ${
+        lectura
+          ? `<h2 style="margin-top:14px">Lectura del medidor${lectura.medidor ? ` N° ${esc(lectura.medidor)}` : ""}</h2>
+             <table class="liq-tabla"><thead><tr><th>Lectura anterior</th><th>Lectura actual</th><th>Días</th><th class="num">Consumo</th></tr></thead>
+             <tbody><tr><td>${numero(lectura.anterior, 0)} (${esc(lectura.fecha_anterior)})</td><td>${numero(lectura.actual, 0)} (${esc(lectura.fecha_actual)})</td><td>${esc(lectura.dias)}</td><td class="num"><b>${numero(lectura.consumo, 0)} ${esc(lectura.unidad)}</b></td></tr></tbody></table>
+             <p class="cs-nota">Consumo de todo el período medido, aunque la empresa lo cobre en dos cuotas. Leído de la factura el ${esc(String(lectura.consultado || "").slice(0, 10).split("-").reverse().join("/"))}.</p>`
           : ""
       }
       <p class="cs-nota">${f.referencia === "Carga manual" ? `Revisado en ${esc(fuente)} y cargado a mano${f.titular ? ` por ${esc(f.titular)}` : ""} el ${esc(consultado)}.` : `Datos leídos de ${esc(fuente)} el ${esc(consultado)}.`} Constancia interna de ${esc(cfg.inmobiliaria_nombre || "la inmobiliaria")}: el estado puede cambiar después de la consulta.</p>

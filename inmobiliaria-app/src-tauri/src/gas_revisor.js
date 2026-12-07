@@ -39,6 +39,38 @@
     return { url: r.url, doc: new DOMParser().parseFromString(t, "text/html") };
   }
 
+  // Igual que el botón "Descargar" de la página: se pide la dirección del PDF
+  // de la última factura y de ahí se lee el medidor.
+  async function leerLectura(pagina, cuenta) {
+    var a = pagina.doc.querySelector('a[href*="descargarFactura("]');
+    if (!a) return { error: "La cuenta no tiene facturas para descargar" };
+    var m = a.getAttribute("href").match(/descargarFactura\(\s*'([^']+)'\s*,\s*'?([^',\s]+)'?\s*,\s*'([^']+)'/);
+    if (!m) return { error: "Cambió el botón de descarga de la página" };
+    var pedido = new URL(pagina.url);
+    pedido.search = "?handler=Descarga&NroFactura=" + encodeURIComponent(m[1] + "|" + m[2]) + "&PathFile=" + encodeURIComponent(m[3]);
+    var r = await fetch(pedido.href, { credentials: "include", headers: { "X-Requested-With": "XMLHttpRequest" } });
+    if (!r.ok) return { error: "La descarga respondió " + r.status };
+    var destino = (await r.text()).trim();
+    try {
+      var j = JSON.parse(destino);
+      if (typeof j === "string") destino = j;
+    } catch (e) {}
+    var bytes;
+    if (destino.indexOf("data:") === 0) {
+      var crudo = atob(destino.slice(destino.indexOf(",") + 1));
+      bytes = new Uint8Array(crudo.length);
+      for (var i = 0; i < crudo.length; i++) bytes[i] = crudo.charCodeAt(i);
+    } else {
+      var f = await fetch(new URL(destino, pagina.url).href);
+      if (!f.ok) return { error: "El PDF respondió " + f.status };
+      bytes = new Uint8Array(await f.arrayBuffer());
+    }
+    var textos = await LecturaPdf.textos(bytes);
+    if (textos.indexOf(cuenta) < 0) return { error: "El PDF descargado no es de esta cuenta" };
+    var l = LecturaPdf.gas(textos);
+    return l ? { lectura: l } : { error: "La factura no trae la lectura en el formato conocido" };
+  }
+
   async function revisar() {
     reportar({ estado: "revisando", hechos: 0, total: 0 });
     var principal = await html(BASE + "Principal");
@@ -92,6 +124,13 @@
             estado: /venc/i.test(estado) ? "vencido" : estado.toLowerCase(),
           });
         });
+        try {
+          var x = await leerLectura(f, c.id);
+          r.lectura = x.lectura || null;
+          r.lecturaError = x.error || null;
+        } catch (e) {
+          r.lecturaError = String((e && e.message) || e);
+        }
       } catch (e) {
         r.error = String((e && e.message) || e);
       }

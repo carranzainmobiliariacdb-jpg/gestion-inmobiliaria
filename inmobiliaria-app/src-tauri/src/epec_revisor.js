@@ -66,6 +66,30 @@
     return null;
   }
 
+  // La impresora de cada documento abre la factura en PDF: de ahí sale la lectura.
+  // Sólo se usa un PDF que mencione este contrato (la página puede tardar en
+  // cambiar y mostrar todavía las facturas del anterior).
+  async function leerLectura(cuenta) {
+    var fallo = "No se encontró la factura en la página";
+    for (var intento = 0; intento < 3; intento++) {
+      await dormir(700);
+      var enlaces = document.querySelectorAll('.factura-tabla a[href*="/api/reportes/"]');
+      for (var i = 0; i < enlaces.length && i < 2; i++) {
+        var res = await fetch(enlaces[i].href, { credentials: "include" });
+        if (!res.ok) {
+          fallo = "EPEC respondió con error " + res.status + " al abrir la factura";
+          continue;
+        }
+        var textos = await LecturaPdf.textos(new Uint8Array(await res.arrayBuffer()));
+        if (textos.join("").indexOf(cuenta) < 0) continue;
+        var l = LecturaPdf.luz(textos);
+        if (l) return { lectura: l };
+        fallo = "La factura no trae la lectura en el formato conocido";
+      }
+    }
+    return { error: fallo };
+  }
+
   function importe(txt) {
     var n = parseFloat(String(txt || "").trim().replace(/,/g, ""));
     return isNaN(n) ? 0 : n;
@@ -117,6 +141,15 @@
             };
           });
           r.financiados = (d.documentosFinanciados || []).length;
+          if (r.documentos.length) {
+            try {
+              var x = await leerLectura(r.cuenta);
+              r.lectura = x.lectura || null;
+              r.lecturaError = x.error || null;
+            } catch (e) {
+              r.lecturaError = String((e && e.message) || e);
+            }
+          }
         }
       }
       resultados.push(r);

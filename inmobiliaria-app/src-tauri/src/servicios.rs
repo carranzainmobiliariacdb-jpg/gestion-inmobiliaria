@@ -32,13 +32,13 @@ fn fuente(servicio: &str) -> Result<Fuente, String> {
         "luz" => Ok(Fuente {
             ventana: "epec",
             url: "https://www.epec.com.ar/oficina-virtual/mis-pagos",
-            script: include_str!("epec_revisor.js"),
+            script: concat!(include_str!("lectura_pdf.js"), include_str!("epec_revisor.js")),
             titulo: "EPEC — Oficina Virtual (Gestión Inmobiliaria)",
         }),
         "gas" => Ok(Fuente {
             ventana: "gas2001",
             url: "https://www.cooponlineweb.com.ar/EMPRENDIMIENTOS2001/Principal",
-            script: include_str!("gas_revisor.js"),
+            script: concat!(include_str!("lectura_pdf.js"), include_str!("gas_revisor.js")),
             titulo: "Emprendimientos 2001 — Gas (Gestión Inmobiliaria)",
         }),
         "agua" => Ok(Fuente {

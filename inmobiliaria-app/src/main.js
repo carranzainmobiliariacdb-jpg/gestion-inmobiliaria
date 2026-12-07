@@ -1033,11 +1033,13 @@ function renderServicios() {
       else
         accion = `${a.enviado ? `<div class="aviso-enviado">✓ Avisado ${fmtDate(a.enviado.fecha)}</div>` : ""}<button class="btn-whatsapp btn-sm" data-serv-wa="${ai}">${ICONO_WA} ${a.enviado ? "Reenviar" : "Avisar"}</button>`;
     }
+    const l = lecturaGuardada(f.servicio, f.cuenta);
+    const medidor = l ? `<span class="sub-line">📟 Lectura ${esc(l.actual)} (${esc(l.fecha_actual)}) · consumo ${esc(l.consumo)} ${esc(l.unidad)}</span>` : "";
     const fila = `<tr>
       <td>${inm ? `${codHtml(inm.codigo)}${esc(inm.direccion)}` : `${esc(f.direccion || "")} <span class="pill pill-warning">sin vincular</span>`}
         <span class="sub-line">${fu.icono} ${esc(fu.empresa)} ${fu.etiqueta} ${esc(f.cuenta)} · ${esc(f.referencia || f.titular || "")}</span></td>
       <td>${c ? `${esc(c.inquilino_nombre)}<span class="sub-line">${esc(c.inquilino_telefono || "sin teléfono")}</span>` : `<span class="sub-line">${inm ? "Sin contrato activo" : "—"}</span>`}</td>
-      <td>${docs || `<span class="sub-line">Nada a pagar</span>`}${f.error ? `<span class="sub-line">⚠ ${esc(f.error)}</span>` : ""}</td>
+      <td>${docs || `<span class="sub-line">Nada a pagar</span>`}${medidor}${f.error ? `<span class="sub-line">⚠ ${esc(f.error)}</span>` : ""}</td>
       <td>${venc.length ? `<span class="pill pill-danger">${money(total)}</span>` : `<span class="pill pill-ok">Al día</span>`}</td>
       <td class="actions"><button class="btn-link" data-constancia="${f.servicio}|${esc(normCuenta(f.cuenta))}">PDF</button>${accion}</td></tr>`;
     return !q || fila.toLowerCase().replace(/<[^>]+>/g, " ").includes(q) ? fila : "";
@@ -1110,12 +1112,21 @@ async function revisarServicio(servicio, { visible = false, cuenta = null } = {}
         await call("guardar_servicios_estado", { servicio, filas: e.contratos || [] });
         const ahora = new Date();
         const marca = `${hoyIso()} ${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
-        await call("guardar_configuracion", { valores: { [fu.cfgUltima]: marca, [fu.cfgActivo]: "1" } });
+        // Lecturas del medidor: se guarda la última leída de cada cuenta (si esta
+        // vez no se pudo leer, queda la anterior con su fecha de consulta).
+        const valores = { [fu.cfgUltima]: marca, [fu.cfgActivo]: "1" };
+        for (const x of e.contratos || []) {
+          if (x.lectura) valores[claveLectura(servicio, x.cuenta)] = JSON.stringify({ ...x.lectura, consultado: marca });
+        }
+        await call("guardar_configuracion", { valores });
+        Object.assign(state.config, valores);
         state.config[fu.cfgUltima] = marca;
         state.config[fu.cfgActivo] = "1";
         state.servicios = await call("get_servicios_estado");
         const conDeuda = (e.contratos || []).filter((x) => docsVencidos(x).length).length;
-        toast(`${fu.empresa} revisado: ${(e.contratos || []).length} cuentas, ${conDeuda} con facturas vencidas`);
+        const leidas = (e.contratos || []).filter((x) => x.lectura).length;
+        const fallo = (e.contratos || []).find((x) => x.lecturaError)?.lecturaError;
+        toast(`${fu.empresa} revisado: ${(e.contratos || []).length} cuentas, ${conDeuda} con facturas vencidas${fu.manual ? "" : `, ${leidas} lecturas de medidor${!leidas && fallo ? ` (${fallo})` : ""}`}`);
         if (fu.manual && cuenta) verConstanciaServicio(servicio, cuenta);
       } catch (err) {
         console.error(err);
@@ -1236,6 +1247,16 @@ document.addEventListener("click", (e) => {
 
 // ---------- Constancia en PDF del estado de una cuenta de servicio ----------
 
+const claveLectura = (servicio, cuenta) => `lectura_${servicio}_${normCuenta(cuenta)}`;
+
+function lecturaGuardada(servicio, cuenta) {
+  try {
+    return JSON.parse(state.config[claveLectura(servicio, cuenta)] || "null");
+  } catch {
+    return null;
+  }
+}
+
 function verConstanciaServicio(servicio, cuenta) {
   const fu = FUENTES[servicio];
   const n = normCuenta(cuenta);
@@ -1245,7 +1266,7 @@ function verConstanciaServicio(servicio, cuenta) {
   const contrato = inmuebles.map((i) => contratoActivoDe(i.id)).find(Boolean) || null;
   const vencidos = docsVencidos(f);
   const htmlDoc = htmlConstanciaServicio(
-    { f, servicio: fu.nombre, empresa: fu.empresa, fuente: fu.fuente, inmuebles, contrato, vencidos, hoy: hoyIso() },
+    { f, servicio: fu.nombre, empresa: fu.empresa, fuente: fu.fuente, inmuebles, contrato, vencidos, hoy: hoyIso(), lectura: lecturaGuardada(servicio, cuenta) },
     configCompleta()
   );
   const lugar = inmuebles[0]?.direccion || f.direccion || "";
