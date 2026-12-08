@@ -545,6 +545,11 @@ small.muted { font-size: 12px; }
 .cs-fila-venc td { color: #8a1c13; }
 .doc-constancia .liq-tabla tfoot td { border-top: 1.5px solid #c39b4a; padding-top: 6px; }
 .cs-nota { font-size: 9.5px; color: #555; margin: 12px 0 0; }
+.cs-compacta { margin-top: 10px; font-size: 9.5px; }
+.liq-tabla.cs-compacta td { padding: 2.5px 6px; }
+.cs-subtotal td { font-weight: 600; background: #faf6ec; }
+.liq-tabla.cs-historial th { font-size: 9px; padding: 2.5px 4px; }
+.liq-tabla.cs-historial td { font-size: 9px; text-align: center; padding: 2.5px 2px; }
 
 /* Agua: carga manual */
 .agua-pasos { margin: 0 0 10px; padding-left: 20px; line-height: 1.6; }

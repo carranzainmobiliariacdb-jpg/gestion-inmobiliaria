@@ -1034,7 +1034,7 @@ function renderServicios() {
         accion = `${a.enviado ? `<div class="aviso-enviado">✓ Avisado ${fmtDate(a.enviado.fecha)}</div>` : ""}<button class="btn-whatsapp btn-sm" data-serv-wa="${ai}">${ICONO_WA} ${a.enviado ? "Reenviar" : "Avisar"}</button>`;
     }
     const l = lecturaGuardada(f.servicio, f.cuenta);
-    const medidor = l ? `<span class="sub-line">📟 Lectura ${esc(l.actual)} (${esc(l.fecha_actual)}) · consumo ${esc(l.consumo)} ${esc(l.unidad)}</span>` : "";
+    const medidor = l ? `<span class="sub-line">📟 Lectura ${esc(l.actual)} (${esc(l.fecha_actual)}) · consumo ${esc(l.consumo)} ${esc(l.unidad)}${l.factura ? ` · factura ${money(l.factura.total)}` : ""}</span>` : "";
     const fila = `<tr>
       <td>${inm ? `${codHtml(inm.codigo)}${esc(inm.direccion)}` : `${esc(f.direccion || "")} <span class="pill pill-warning">sin vincular</span>`}
         <span class="sub-line">${fu.icono} ${esc(fu.empresa)} ${fu.etiqueta} ${esc(f.cuenta)} · ${esc(f.referencia || f.titular || "")}</span></td>

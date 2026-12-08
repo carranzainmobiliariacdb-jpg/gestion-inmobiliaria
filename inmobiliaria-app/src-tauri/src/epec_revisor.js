@@ -80,10 +80,14 @@
           fallo = "EPEC respondió con error " + res.status + " al abrir la factura";
           continue;
         }
-        var textos = await LecturaPdf.textos(new Uint8Array(await res.arrayBuffer()));
+        var bytes = new Uint8Array(await res.arrayBuffer());
+        var textos = await LecturaPdf.textos(bytes);
         if (textos.join("").indexOf(cuenta) < 0) continue;
         var l = LecturaPdf.luz(textos);
-        if (l) return { lectura: l };
+        if (l) {
+          l.factura = await LecturaPdf.factura("luz", bytes);
+          return { lectura: l };
+        }
         fallo = "La factura no trae la lectura en el formato conocido";
       }
     }

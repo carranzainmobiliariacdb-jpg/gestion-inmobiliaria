@@ -329,6 +329,48 @@ export function htmlActaFotos({ inmueble, contrato, fotos, tipo, fecha }, cfg) {
 
 /** Constancia del estado de una cuenta de servicio (agua, luz o gas) según la
  *  última consulta guardada. `f` = fila de servicios_estado. */
+/** Datos tomados de la factura de luz o gas: importes, medidor y consumos. */
+function htmlFacturaLeida(l) {
+  const x = l.factura;
+  const plata = (v) => `$ ${numero(v, 2)}`;
+  const dato = (titulo, valor) => (valor ? `<div><label>${titulo}:</label> <b>${esc(valor)}</b></div>` : "");
+  const medidor = `<h2 style="margin-top:12px">Lectura del medidor${l.medidor ? ` N° ${esc(l.medidor)}` : ""}</h2>
+    <table class="liq-tabla"><thead><tr><th>Lectura anterior</th><th>Lectura actual</th><th>Días</th><th class="num">Consumo</th></tr></thead>
+    <tbody><tr><td>${numero(l.anterior, 0)} (${esc(l.fecha_anterior)})</td><td>${numero(l.actual, 0)} (${esc(l.fecha_actual)})</td><td>${esc(l.dias)}</td><td class="num"><b>${numero(l.consumo, 0)} ${esc(l.unidad)}</b></td></tr></tbody></table>`;
+  const leido = esc(String(l.consultado || "").slice(0, 10).split("-").reverse().join("/"));
+  const nota = `<p class="cs-nota">El consumo del medidor es de todo el período medido, aunque la empresa lo cobre en dos cuotas. Leído de la factura el ${leido}.</p>`;
+  if (!x) return medidor + nota;
+
+  const conceptos = x.conceptos?.length
+    ? `<table class="liq-tabla cs-compacta"><thead><tr><th>Qué se cobra</th><th>Cantidad</th><th class="num">Importe</th></tr></thead><tbody>${x.conceptos
+        .map((c) => `<tr${c.subtotal ? ' class="cs-subtotal"' : ""}><td>${esc(c.nombre)}</td><td>${esc(c.cantidad || "")}</td><td class="num">${plata(c.importe)}</td></tr>`)
+        .join("")}</tbody><tfoot><tr><td colspan="2"><b>Total de la factura</b></td><td class="num"><b>${plata(x.total)}</b></td></tr></tfoot></table>`
+    : "";
+  const deuda = x.deudaAnterior?.length
+    ? `<p class="cs-nota"><b>Según la factura, al ${esc(x.emision)} había boletas anteriores sin pagar:</b> ${x.deudaAnterior
+        .map((b) => `${esc(b.numero)} (venció ${esc(b.vencimiento)}) ${plata(b.importe)}`)
+        .join(" · ")}. Puede haberse pagado después.</p>`
+    : x.sinDeuda
+      ? `<p class="cs-nota">Según la factura, al ${esc(x.emision)} no había boletas anteriores sin pagar.</p>`
+      : "";
+  const historial = x.historial?.length
+    ? `<h2 style="margin-top:12px">Consumos anteriores (${esc(l.unidad)})</h2>
+       <table class="liq-tabla cs-compacta cs-historial"><tbody>
+       <tr><th>Bimestre (cuota)</th>${x.historial.map((h) => `<td>${esc(h.periodo)}</td>`).join("")}</tr>
+       <tr><th>Consumo</th>${x.historial.map((h) => `<td><b>${numero(h.consumo, 0)}</b></td>`).join("")}</tr>
+       <tr><th>Días</th>${x.historial.map((h) => `<td>${esc(h.dias)}</td>`).join("")}</tr></tbody></table>`
+    : "";
+
+  return `<h2 style="margin-top:12px">Última factura leída — total ${plata(x.total)}</h2>
+    <div class="acta-datos">
+      ${dato("Factura N°", x.numero)}${dato("Categoría", x.categoria)}
+      ${dato("Emitida", x.emision)}${dato("Vencimiento", x.vencimiento)}
+      ${dato("Período", x.periodo)}${dato("Cuota", x.cuota)}
+      ${dato("Cobrado en esta factura", x.facturado)}${dato("Queda para la próxima cuota", x.pendiente)}
+    </div>
+    ${medidor}${nota}${conceptos}${deuda}${historial}`;
+}
+
 export function htmlConstanciaServicio({ f, servicio, empresa, fuente, inmuebles, contrato, vencidos, hoy, lectura }, cfg) {
   const m = String(f.actualizado || "").match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
   const consultado = m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]} hs` : f.actualizado || "";
@@ -369,14 +411,7 @@ export function htmlConstanciaServicio({ f, servicio, empresa, fuente, inmuebles
              <tfoot><tr><td colspan="5"><b>Total a pagar</b></td><td class="num"><b>${n0(totalVenc + totalPorVencer)}</b></td></tr></tfoot></table>`
           : ""
       }
-      ${
-        lectura
-          ? `<h2 style="margin-top:14px">Lectura del medidor${lectura.medidor ? ` N° ${esc(lectura.medidor)}` : ""}</h2>
-             <table class="liq-tabla"><thead><tr><th>Lectura anterior</th><th>Lectura actual</th><th>Días</th><th class="num">Consumo</th></tr></thead>
-             <tbody><tr><td>${numero(lectura.anterior, 0)} (${esc(lectura.fecha_anterior)})</td><td>${numero(lectura.actual, 0)} (${esc(lectura.fecha_actual)})</td><td>${esc(lectura.dias)}</td><td class="num"><b>${numero(lectura.consumo, 0)} ${esc(lectura.unidad)}</b></td></tr></tbody></table>
-             <p class="cs-nota">Consumo de todo el período medido, aunque la empresa lo cobre en dos cuotas. Leído de la factura el ${esc(String(lectura.consultado || "").slice(0, 10).split("-").reverse().join("/"))}.</p>`
-          : ""
-      }
+      ${lectura ? htmlFacturaLeida(lectura) : ""}
       <p class="cs-nota">${f.referencia === "Carga manual" ? `Revisado en ${esc(fuente)} y cargado a mano${f.titular ? ` por ${esc(f.titular)}` : ""} el ${esc(consultado)}.` : `Datos leídos de ${esc(fuente)} el ${esc(consultado)}.`} Constancia interna de ${esc(cfg.inmobiliaria_nombre || "la inmobiliaria")}: el estado puede cambiar después de la consulta.</p>
     </div>
     <div class="liq-pie">Impreso: ${fmtDate(hoy || hoyIso())}</div>

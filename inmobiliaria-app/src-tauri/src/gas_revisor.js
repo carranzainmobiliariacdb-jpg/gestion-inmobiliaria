@@ -68,6 +68,7 @@
     var textos = await LecturaPdf.textos(bytes);
     if (textos.indexOf(cuenta) < 0) return { error: "El PDF descargado no es de esta cuenta" };
     var l = LecturaPdf.gas(textos);
+    if (l) l.factura = await LecturaPdf.factura("gas", bytes);
     return l ? { lectura: l } : { error: "La factura no trae la lectura en el formato conocido" };
   }
 
